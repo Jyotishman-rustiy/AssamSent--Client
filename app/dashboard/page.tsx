@@ -3,55 +3,48 @@
 import React, { useState, useEffect, useRef } from "react"
 import {
   Send,
-  Bot,
-  User,
-  MoreVertical,
   Trash2,
-  Cpu,
-  Zap,
-  Activity,
-  ChevronDown,
-  Settings2,
   Menu,
   X,
   TerminalSquare,
   Code2,
   Share2
 } from "lucide-react"
-import { ModeToggle } from "@/components/themes/dark.mode"
+import { ModeToggle } from "@/components/themes/dark.mode" // Keep your dark mode toggle!
+import Link from "next/link"
 
-// --- CONFIGURATION: Your Specific Models ---
+// --- CONFIGURATION: Updated to exactly match FastAPI backend keys ---
 const MODELS = [
   { 
-    id: "best_model", 
-    name: "Best_Model", 
-    version: "v2.4 (Ensemble)", 
-    desc: "Fusion of CNN + Transformer. Highest accuracy.",
-    latency: 820 
+    id: "MuRIL", 
+    name: "MuRIL", 
+    version: "Transformer", 
+    desc: "State-of-the-art for Indic languages.",
+    latency: 120 
   },
   { 
-    id: "indicbert", 
+    id: "indicBERT", 
     name: "indicBERT", 
     version: "v1.1", 
     desc: "Transformer pre-trained on Indic languages.",
     latency: 120 
   },
   { 
-    id: "xlmr", 
-    name: "xlmr", 
+    id: "XLM-R", 
+    name: "XLM-R", 
     version: "base-cased", 
     desc: "XLM-RoBERTa (Cross-lingual).",
     latency: 140 
   },
   { 
-    id: "cnn_bilstm", 
+    id: "CNN_BiLSTM", 
     name: "CNN_BiLSTM", 
     version: "legacy", 
     desc: "Lightweight Deep Learning architecture.",
     latency: 45 
   },
   { 
-    id: "svm", 
+    id: "SVM", 
     name: "SVM", 
     version: "scikit-learn", 
     desc: "Classical baseline (TF-IDF features).",
@@ -63,9 +56,8 @@ type Message = {
   id: string
   role: "user" | "assistant"
   text?: string
-  // Structured Data for the "Real" feel
   data?: {
-    sentiment: "POSITIVE" | "NEGATIVE"
+    sentiment: "POSITIVE" | "NEGATIVE" | "NEUTRAL"
     score: number
     model_id: string
     inference_time: string
@@ -79,7 +71,7 @@ export default function ProfessionalChat() {
   const [input, setInput] = useState("")
   const [isTyping, setIsTyping] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
-  const [isSidebarOpen, setSidebarOpen] = useState(true) // Default open on desktop
+  const [isSidebarOpen, setSidebarOpen] = useState(true) 
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
@@ -102,27 +94,57 @@ export default function ProfessionalChat() {
     setInput("")
     setIsTyping(true)
 
-    // SIMULATED API CALL
-    setTimeout(() => {
-      // Mock Logic
-      const isPositive = userMsg.text?.includes("ভাল") || userMsg.text?.includes("ধুনীয়া") || Math.random() > 0.5
-      const score = 0.85 + Math.random() * 0.14
-      
+    try {
+      // LIVE API CALL TO FASTAPI
+      const response = await fetch('http://127.0.0.1:8000/api/v1/analyze', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          text: userMsg.text,
+          model_name: selectedModel.id, 
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to reach backend API');
+      }
+
+      const data = await response.json();
+
+      // Ensure sentiment matches our strict types
+      const rawSentiment = data.sentiment.toUpperCase();
+      const mappedSentiment = ["POSITIVE", "NEGATIVE", "NEUTRAL"].includes(rawSentiment) 
+        ? rawSentiment as "POSITIVE" | "NEGATIVE" | "NEUTRAL"
+        : "NEUTRAL";
+
       const botMsg: Message = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
         data: {
-          sentiment: isPositive ? "POSITIVE" : "NEGATIVE",
-          score: score,
+          sentiment: mappedSentiment,
+          score: data.confidence,
           model_id: selectedModel.id,
-          inference_time: `${selectedModel.latency}ms`,
-          tokens: input.length // Mock token count
+          inference_time: `${data.processing_time_ms}ms`,
+          tokens: userMsg.text?.length || 0 
         }
       }
 
       setMessages(prev => [...prev, botMsg])
+      
+    } catch (error) {
+      console.error("API Error:", error);
+      // Fallback message if the FastAPI server is turned off
+      const errorMsg: Message = {
+        id: (Date.now() + 1).toString(),
+        role: "assistant",
+        text: "Error: Could not connect to the AssamSent backend. Ensure FastAPI is running on port 8000."
+      }
+      setMessages(prev => [...prev, errorMsg])
+    } finally {
       setIsTyping(false)
-    }, selectedModel.latency)
+    }
   }
 
   return (
@@ -132,11 +154,17 @@ export default function ProfessionalChat() {
       <aside 
         className={`${isSidebarOpen ? "w-80" : "w-0"} transition-all duration-300 border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 flex flex-col overflow-hidden relative z-20`}
       >
+        <Link href="/">
         <div className="p-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+         
             <div className="flex items-center gap-2 font-bold">
-                <div className="w-5 h-5 bg-indigo-600 rounded-sm"></div>
+            
+             <div className="w-5 h-5 bg-indigo-600 rounded-sm" ></div>
                 <span>AssamSent</span>
+            
+               
             </div>
+            
             <button onClick={() => setSidebarOpen(false)} className="md:hidden text-zinc-500"><X size={18} /></button>
         </div>
 
@@ -169,6 +197,7 @@ export default function ProfessionalChat() {
                 <Trash2 size={14} /> Clear History
             </button>
         </div>
+        </Link>
       </aside>
 
       {/* ─── MAIN CHAT ────────────────────────────────────────────────────── */}
@@ -182,10 +211,10 @@ export default function ProfessionalChat() {
                 </button>
                 <div className="flex flex-col">
                     <span className="text-sm font-semibold">{selectedModel.name}</span>
-                    <span className="text-[10px] text-zinc-500 font-mono">Status: Online • {selectedModel.latency}ms</span>
+                    <span className="text-[10px] text-zinc-500 font-mono">Status: Online</span>
                 </div>
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 items-center">
                 <ModeToggle/>
                 <button className="p-2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"><Share2 size={16} /></button>
                 <button className="p-2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"><Code2 size={16} /></button>
@@ -218,6 +247,10 @@ export default function ProfessionalChat() {
                             <div className="inline-block text-sm bg-zinc-100 dark:bg-zinc-800 px-4 py-2 rounded-lg text-zinc-900 dark:text-zinc-100">
                                 {msg.text}
                             </div>
+                        ) : msg.text ? (
+                            <div className="inline-block text-sm bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 px-4 py-2 rounded-lg border border-rose-200 dark:border-rose-800">
+                                {msg.text}
+                            </div>
                         ) : (
                             <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden bg-zinc-50 dark:bg-zinc-900/40 w-full md:w-96 shadow-sm">
                                 {/* Result Header */}
@@ -227,7 +260,9 @@ export default function ProfessionalChat() {
                                         px-2 py-0.5 text-[10px] font-bold rounded border
                                         ${msg.data?.sentiment === 'POSITIVE' 
                                             ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20' 
-                                            : 'bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-500/20'}
+                                            : msg.data?.sentiment === 'NEGATIVE'
+                                            ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-500/20'
+                                            : 'bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-500/20'}
                                     `}>
                                         {msg.data?.sentiment}
                                     </div>
@@ -242,7 +277,10 @@ export default function ProfessionalChat() {
                                         </div>
                                         <div className="h-1.5 w-full bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden">
                                             <div 
-                                                className={`h-full rounded-full ${msg.data?.sentiment === 'POSITIVE' ? 'bg-emerald-500' : 'bg-rose-500'}`} 
+                                                className={`h-full rounded-full ${
+                                                  msg.data?.sentiment === 'POSITIVE' ? 'bg-emerald-500' : 
+                                                  msg.data?.sentiment === 'NEGATIVE' ? 'bg-rose-500' : 'bg-amber-500'
+                                                }`} 
                                                 style={{ width: `${msg.data!.score * 100}%` }}
                                             />
                                         </div>
