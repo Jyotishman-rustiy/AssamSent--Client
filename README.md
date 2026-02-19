@@ -105,8 +105,6 @@ Contributions are always welcome! If you have ideas for improving the UI, adding
 
 **Jyotishman Pathak**
 
-* Twitter: [@yourtwitter](https://www.google.com/search?q=https://twitter.com/yourtwitter)
-* LinkedIn: [Jyotishman Pathak](https://www.google.com/search?q=https://linkedin.com/in/yourlinkedin)
 
 ---
 
